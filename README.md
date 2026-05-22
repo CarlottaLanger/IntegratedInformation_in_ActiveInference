@@ -5,7 +5,7 @@ This is the code and data corresponding to the article "Integrated Information i
 There we analyze the behavior of measures related to the Integrated Information theory of consciousness, while agents are trained using algorithms from the active inference framework.  This framewrok treads action selection and perception in a unified way, where agents equiped with an internal generative model that they adapt to reflect the dynamics of the world. The movement
 of the agents is demonstrated in the video below. If their body touches a wall they are stuck, as long as at least one of the sensors is still detecting a wall. The color of the body of the agent indicates the selected next action. The first 3000 steps the agent moves randomly and thereby samples the sensory inputs from the environment. Then the actions are selected via optimizing the expected free energy. 
 
-The video below shows in the beginning an agent moving randomly from time point ~2900 to ~3200. Then the same agent during 4085-4546, where it starts to learn to turn right (green) and left (yellow) and then this agent between the time points 7400 and 7800, where the agent learned to turn left if the body and only the right sensor touch the wall and right otherwise. 
+The video below shows in the beginning an agent moving randomly from time point ~2900 to ~3200. Then the same agent is shown during 4085-4546, where it starts to learn to turn right (green) and left (yellow). The last part of the video depicts this agent between the time points 7400 and 7800, where it learned to turn left if the body and only the right sensor touch the wall and right otherwise. 
 
 https://github.com/user-attachments/assets/74631ec7-7286-4af1-8471-883ed8d85004
 
