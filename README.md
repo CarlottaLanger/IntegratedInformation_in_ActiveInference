@@ -7,6 +7,8 @@ of the agents is demonstrated in the video below. If their body touches a wall t
 
 The video below shows in the beginning an agent moving randomly from time point ~2900 to ~3200. Then the same agent during 4085-4546, where it starts to learn to turn right (green) and left (yellow) and then this agent between the time points 7400 and 7800, where the agent learned to turn left if the body and only the right sensor touch the wall and right otherwise. 
 
+https://github.com/user-attachments/assets/74631ec7-7286-4af1-8471-883ed8d85004
+
 
 In the main.py document one can adjust the length of the sensors, the total number of steps and the number of steps the agent moves randomly. The number of internal states of the agent can be adjested in "num_states_per_dim". Is this value set to [2,2,2,2], then this translates to four binary states. 
 
