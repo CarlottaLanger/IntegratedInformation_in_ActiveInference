@@ -233,8 +233,9 @@ class Agent:
 
     def step(self, actions, plot):
         if plot:
-            plot= True
             plot_sensors = True
+        else:
+            plot_sensors = False
        # print("actions", actions)
         if actions[1] == 0 and actions[0] == 0:
             action = 0
