@@ -24,32 +24,35 @@ The code requires a python version 3 and it was tested on python 3.8 with the fo
 The program saves for every 1000th step the measures in the files with the paths given in line 18-20 of the main.py, which is the results folder. 
 The program saves in IITmeasure the quantities that are necessary to calculate the measures corresponding to IIT 3.0 and 4.0. 
 
-There we have in that order, where the quantities discussed in the article are marked with a star:
+The results discussed in the article are saved in the all_results.npz file and an example of how to access and plot them can be found in plot.py. 
+
+
+The program saves more measures than are discussed in the article. The saved measures in order are the following ones:
 
 0. Morphological Computation
 1. Action Effect
 2. Synergistic Morphological Information
-3. *Success Rate
+3. Success Rate
 4. Entropy belief current state
 5. Mutual information between observation and internal states
-6. *KL-divergence between sampled observation and inferred observations
-7. *Entropy of the inferred observations
+6. KL-divergence between sampled observation and inferred observations
+7. Entropy of the inferred observations
 8. Conditional entropy of the A matrix
-9. *KL-divergence between the inferred observation and the sampled observation
-10. *Entropy of the sampled observatoins
+9. KL-divergence between the inferred observation and the sampled observation
+10. Entropy of the sampled observatoins
 11. Joint entropy of A
 12. Memory: conditional mutual information between the internatl states given the action
 13. Conditional mutual information between the internal state and the action given the last internal state
 14. Entropy of the joint of the generative model
 15. Conditional entropy of the B matrix
 16. KL-divergence describing the changes in B
-17. *Phi_T
+17. Phi_T
 18. Position of the agent on the x-axis
 19. Position of the agent on the y-axis
 20. Probability of movement a0
 21. Probability of movement a1
 22. Probability of movement a2
-23. *Multiinformation
+23. Multiinformation
 24. Expected free energy
 25. Utility
 26. Info-gain
