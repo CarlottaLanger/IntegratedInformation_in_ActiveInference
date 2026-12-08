@@ -5,7 +5,7 @@ from agent import Agent
 def main():
     np.random.seed()
     C = np.array([5, 30, -20, 20, -20, 20, -30, 20])
-    num_states_per_dim=[2,2,2,2]
+    num_states_per_dim=[2,2]
     info_gain = True
     plan_num_steps_ahead = 2
     sens_length = 1.5
@@ -13,15 +13,16 @@ def main():
     t1 = 3000 # in the first t1 time steps the agent acts randomly
     save = False
     plot = True
+    sample = True
 
     if save:
-        path1 = 'results/results_'+ "num_s"+ str(len(num_states_per_dim))+'.py'
-        path2 = 'results/IITmeasure_'+ "num_s"+ str(len(num_states_per_dim))+'.py'
-        path3 = 'results/results_log_evidence_average_num_s' + str(len(num_states_per_dim))+'.py'
+        path1 = 'results/results_fixed_A'+ "num_s"+ str(len(num_states_per_dim))+'.py'
+        path2 = 'results/IITmeasure_fixed_A'+ "num_s"+ str(len(num_states_per_dim))+'.py'
+        path3 = 'results/results_log_evidence_average_num_s_fixed_A' + str(len(num_states_per_dim))+'.py'
 
     #define active inference agent, with 8 observations, num_states_per_dir internal nodes and  4 actions
     agent = Agent(C=C, num_obs_per_dim=[8], num_states_per_dim=num_states_per_dim, num_actions=4,
-                      plan_num_steps_ahead=plan_num_steps_ahead, info_gain=info_gain)
+                      plan_num_steps_ahead=plan_num_steps_ahead, info_gain=info_gain, sample=sample)
 
     # define the environment with the plotting option "trajectory".
     env = environment.Agent(0, True, len(num_states_per_dim), sensor_length=sens_length, plot = plot)
@@ -84,7 +85,7 @@ def main():
         agent.update_belief_current_state(obs, action)
 
         # update the sampled distribution p(o_t | a_t)
-        agent.sample_A(agent.belief_current_state, obs)
+        if sample: agent.sample_A(agent.belief_current_state, obs)
         agent.update_B()
 
         if save:
@@ -138,7 +139,7 @@ def main():
             if obs_binary[2] == 0:
                 goal_average+= 1
         if plot:
-            environment.plot(env,t, agent.sample_maximum)
+            environment.plot(env, t, agent.sample_maximum, log_evidence, agent.B)
 
 
     if save:

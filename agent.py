@@ -9,7 +9,7 @@ global n_s
 class Agent:
 
     def __init__(self, C, A=None, B=None, num_obs_per_dim=None, num_states_per_dim=None, num_actions=None,
-                 plan_num_steps_ahead=1, info_gain=True):
+                 plan_num_steps_ahead=1, info_gain=True, sample=True):
 
         self.C = softmax(C)
         global n_s
@@ -28,12 +28,17 @@ class Agent:
             self.num_states = len(self.multi_idx_list_states)
             self.num_factors = len(num_states_per_dim)
             self.num_actions = num_actions
+            if sample:
+                self.pA = np.ones((self.num_obs, self.num_states)) + np.random.normal(0, .1, (self.num_obs, self.num_states))
+                self.A = np.zeros((self.num_obs, self.num_states))
+                self.update_A()
+            else:
+                self.A = np.identity(self.num_obs)*0.92 + np.ones(self.num_obs)*0.01 #+ np.random.normal(0, .1, (self.num_obs, self.num_obs))
+                # print("A", self.A, np.sum(self.A, axis=0), np.sum(self.A, axis=1))
+                # #self.update_A()
+                # print("A", self.A)
 
-            self.pA = np.ones((self.num_obs, self.num_states)) + np.random.normal(0, .1, (self.num_obs, self.num_states))
-            self.A = np.zeros((self.num_obs, self.num_states))
-            self.update_A()
-
-            # self.pAs = [np.ones((num_obs_dim, self.num_states)) + np.random.normal(0, .1, (num_obs_dim, self.num_states)) for num_obs_dim in num_obs_per_dim]
+            self.pAs = [np.ones((num_obs_dim, self.num_states)) + np.random.normal(0, .1, (num_obs_dim, self.num_states)) for num_obs_dim in num_obs_per_dim]
             self.pBs = [np.ones((num_states_dim, self.num_states, num_actions)) + np.random.normal(0, .1, (num_states_dim, self.num_states, num_actions)) for num_states_dim in num_states_per_dim]
 
             self.Bs = []
@@ -137,7 +142,7 @@ class Agent:
         state = np.argmax(state)
         global n_s
         for i in range(pow(2,3)):
-            for j in range(int(pow(2,math.log(len(n_s))))):
+            for j in range(int(pow(2,math.log2(len(n_s))))):
                 if j == state:
                     if i == obs:
                         self.A[i,j] = (n_s[j]/(n_s[j]+1))*self.A[i,j] + 1/(n_s[j] +1)

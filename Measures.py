@@ -29,10 +29,10 @@ def calc_meas_A(A, current_belief, p_oa):
     #KL-divergence:
     kl_prec = 0.0
     kl_prec2 = 0.0
-    entropy_sampled = entropy(p_actual_o)
-    entropy_observation_A = entropy(p_ot)
-    A_joint_entropy = entropy(p_os_joint)
-    A_conditional_entropy = A_joint_entropy - entropy(current_belief)
+    entropy_sampled = entropy(p_actual_o, base=2)
+    entropy_observation_A = entropy(p_ot, base=2)
+    A_joint_entropy = entropy(p_os_joint, base=2)
+    A_conditional_entropy = A_joint_entropy - entropy(current_belief, base=2)
     for i in range(8):
         kl_prec = kl_prec + p_ot[i] * (log2(p_ot[i])- log2(p_actual_o[i]))
         kl_prec2 = kl_prec2 + p_actual_o[i] * (log2(p_actual_o[i])- log2(p_ot[i]))
@@ -51,16 +51,25 @@ def calc_meas_B(B,B_old, p_a, p_s_cond_a):
     for i in range(pow(2,num_s+2)):
         p_joint_sa[i] = p_s_cond_a[i%4, (i//4)%pow(2,num_s)]*p_a[i%4]
 
+
     #calculate conditional p(s_t+1 | a_t) and p(s_t+1 | s_t)
     p_snext_cond_a = np.zeros((4,pow(2,num_s)))
     p_snext_cond_s = np.zeros((pow(2,num_s),pow(2,num_s)))
     for i in range(pow(2,2*num_s+2)):
         p_snext_cond_a[i%4, (i//pow(2,num_s+2))] = p_snext_cond_a[i%4,(i//pow(2,num_s+2))] + p_s_joint_sa[i]
-        p_snext_cond_s[i%pow(2,num_s),  (i//pow(2,num_s+2))] =   p_snext_cond_s[i%pow(2,num_s),  (i//pow(2,num_s+2))] + p_s_joint_sa[i]
+        #p_snext_cond_s[i%pow(2,num_s),  (i//pow(2,num_s+2))] =   p_snext_cond_s[i%pow(2,num_s),  (i//pow(2,num_s+2))] + p_s_joint_sa[i]
+        p_snext_cond_s[(i // 4) % pow(2, num_s), (i // pow(2, num_s + 2))] = p_snext_cond_s[(i // 4) % pow(2, num_s), ( i // pow(2, num_s + 2))] + p_s_joint_sa[i]
     for j in range(pow(2,num_s)):
         for i in range(4):
             if p_a[i%4] !=0:
                 p_snext_cond_a[i][j] = p_snext_cond_a[i][j] / p_a[i%4]
+    # normalise p(s_t+1, s_t) to p(s_t+1 | s_t): divide each row (fixed s_t) by p(s_t)
+    for s_t in range(pow(2, num_s)):
+        p_s_t = p_snext_cond_s[s_t].sum()
+        if p_s_t > 0:
+            p_snext_cond_s[s_t] = p_snext_cond_s[s_t] / p_s_t
+        else:
+            p_snext_cond_s[s_t] = 1 / pow(2, num_s)  # state never visited, its weight in the sums is 0
 
     #KL-divergence between old and new B:
     kl_Bs = 0.0
@@ -71,9 +80,11 @@ def calc_meas_B(B,B_old, p_a, p_s_cond_a):
     action_e = 0.0
     for i in range(pow(2,2*num_s+2)):
         memory = memory+ p_s_joint_sa[i]* (log2(B[i//pow(2,num_s+2),(i//pow(2,2))%pow(2,num_s),i%4])- log2(p_snext_cond_a[i%4][(i//pow(2,num_s +2))]))
-        action_e = action_e + p_s_joint_sa[i] * (log2(B[i//pow(2,num_s+2),(i//pow(2,2))%pow(2,num_s),i%4]) - log2(p_snext_cond_s[i%pow(2,num_s)][(i//pow(2,num_s +2))]))
-    entropy_B = entropy(p_s_joint_sa)
-    cond_entropy_B = entropy(p_s_joint_sa) -entropy(p_joint_sa)
+        action_e = action_e + p_s_joint_sa[i] * (
+                    log2(B[i // pow(2, num_s + 2), (i // pow(2, 2)) % pow(2, num_s), i % 4]) - log2(
+                p_snext_cond_s[(i // 4) % pow(2, num_s)][(i // pow(2, num_s + 2))]))
+        entropy_B = entropy(p_s_joint_sa, base=2)
+    cond_entropy_B = entropy(p_s_joint_sa,base =2) -entropy(p_joint_sa,base=2)
 
     #calculate causal information integration
     #calculate p(s_t+1^j | s_t^j, a_t)
@@ -106,7 +117,7 @@ def multiinformation(B, A, p_s_cond_a, p_a):
     num_s = int(log2(len(B[0])))
     p_joint = np.zeros(pow(2,2*num_s+ 4+3 )) # Order:   O_t+1 S_t+1, A_t+1, S_t, A_t
     for i in range(pow(2,2*num_s+ 4+3 )):
-        p_joint[i] = p_a[i%4]* p_s_cond_a[i%4][(i//4)%pow(2,num_s)] *p_a[(i//(pow(2,num_s+2)))%4] *B[(i//pow(2,num_s+4))%pow(2,num_s)][(i//4)%pow(2,num_s)][(i//pow(2,num_s+2))%4] * A[(i//pow(2,2*num_s+4))][(i//pow(2,num_s+4))%pow(2,num_s)]
+        p_joint[i] = p_a[i%4]* p_s_cond_a[i%4][(i//4)%pow(2,num_s)] *p_a[(i//(pow(2,num_s+2)))%4] *B[(i//pow(2,num_s+4))%pow(2,num_s)][(i//4)%pow(2,num_s)][i%4] * A[(i//pow(2,2*num_s+4))][(i//pow(2,num_s+4))%pow(2,num_s)]
   #  print("joint",entropy(p_joint), np.sum(p_joint), np.sum(A), np.sum(p_s_cond_a), np.sum(p_a), np.sum(B))
     p_indiv = np.zeros((7+2*num_s,2))
     for i in range(pow(2,2*num_s +7)):
@@ -114,8 +125,8 @@ def multiinformation(B, A, p_s_cond_a, p_a):
             p_indiv[j][(i//(pow(2, j)))%2] =  p_indiv[j][(i//(pow(2, j)))%2] + p_joint[i]
  #   print(np.sum(p_indiv), p_indiv, np.sum(p_indiv, axis=1), np.sum(p_joint))
     for j in range(2*num_s +7):
-        multi = multi + entropy(p_indiv[j])
-    multi = multi - entropy(p_joint)
+        multi = multi + entropy(p_indiv[j],base=2)
+    multi = multi - entropy(p_joint,base=2)
   #  print("multi", multi)
     return multi
 
@@ -147,7 +158,7 @@ def iitmeasures(B,current_belief, p_s_cond_a, p_a):
             for j in range(num_s):
                 p_snext_cond_s[j][i] = 1 / (pow(2, num_s))
     state = np.argmax(current_belief)
-    state = tuple((state >> n) & 1 for n in range(num_s)) #  pyphi.convert.le_index2state(state, num_s)
+    state = tuple(int((state >> (num_s - 1 - n)) & 1) for n in range(num_s))
     # translate p(st+1 |s_t) to the TPM form for IIT
     tpm = np.ones((pow(2, num_s), num_s))
     for i in range(pow(2, num_s)):

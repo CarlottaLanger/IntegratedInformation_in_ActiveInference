@@ -7,16 +7,35 @@ from scipy.stats import entropy
 
 #Here we define the agent with the corresponding movement and the environment
 
-import matplotlib
-
-matplotlib.use('TkAgg')
+from collections import deque
 import matplotlib.pyplot as plt
 from descartes.patch import PolygonPatch
 
-plt.rcParams["figure.figsize"] = (12, 8)
+plt.rcParams["figure.figsize"] = (16, 8)
 
+# Left: the arena (ax). Right: log evidence (top) and goal (bottom) over time.
 fig = plt.figure()
-ax = fig.add_subplot(111)
+_gs = fig.add_gridspec(3, 2, width_ratios=[2, 1], wspace=0.25, hspace=0.6)
+ax = fig.add_subplot(_gs[:, 0])
+ax_le = fig.add_subplot(_gs[0, 1])
+ax_goal = fig.add_subplot(_gs[1, 1], sharex=ax_le)
+ax_ii = fig.add_subplot(_gs[2, 1], sharex=ax_le)
+
+AVG_WINDOW = 100   # the log evidence is shown as the mean over the last AVG_WINDOW steps
+SIDE_EVERY = 10    # the side plots get one point every SIDE_EVERY steps (keeps redrawing fast)
+
+ax_le.set_title(f'Log evidence $-\\log_2 p(o_t)$ (bits), {AVG_WINDOW}-step mean', fontsize=11)
+ax_goal.set_title('Goal: sampled probability of reaching the goal', fontsize=11)
+ax_ii.set_title('Integrated information (int_inf, bits)', fontsize=11)
+ax_ii.set_xlabel('Time step')
+ax_goal.set_ylim(0, 1)
+(line_le,) = ax_le.plot([], [], color='#003C97', linewidth=1.5)
+(line_goal,) = ax_goal.plot([], [], color='#228b22', linewidth=1.5)
+(line_ii,) = ax_ii.plot([], [], color='#93091F', linewidth=1.5)
+
+# histories for the side plots
+_recent_le = deque(maxlen=AVG_WINDOW)
+hist_t, hist_le_avg, hist_goal, hist_ii = [], [], [], []
 
 
 COLOR = {
@@ -69,10 +88,10 @@ class AgentBody:
             x, y = np.random.random(2) * 24 - 12
             self.pos = sg.Point(x, y)
             self.theta = np.random.random() * tau
-            if self.touchingWall():
+            if self.isfree():
                 return self
 
-    def touchingWall(self):
+    def isfree(self):
         return arena.contains(self.pos) and (self.pos.distance(walls) > bodySize)
 
 
@@ -109,7 +128,7 @@ class AgentBody:
                     col = '#ff0000'
                 body = sa.translate(rotate_origin(bodyPoly, self.theta), self.pos.x, self.pos.y)
                 plot_poly_fill(body, col)
-        result[len(mySensors)] = self.touchingWall()
+        result[len(mySensors)] = self.isfree()
         return result
 
     def update(self, actions, dt=1.0):
@@ -240,24 +259,27 @@ class Agent:
         if actions[1] == 0 and actions[0] == 0:
             action = 0
         if actions[1] == 0 and actions[0] == 1:
-            action = 1
-        if actions[1] == 1 and actions[0] == 0:
             action = 2
+        if actions[1] == 1 and actions[0] == 0:
+            action = 1
         if actions[1] == 1 and actions[0] == 1:
             action = 3
-        sensorValues = self.body.sensorValues(action=action, plot=plot, plot_sensors=plot_sensors)
+        # sensors before moving: only used to check whether the body touches the wall, so nothing is drawn
+        sensorValues = self.body.sensorValues(action=action)
 
         if sensorValues[2]:
             self.body.update(actions)
         else:
             self.body.stick(actions)
+        sensorValues = self.body.sensorValues(action=action, plot=plot, plot_sensors=plot_sensors)
+
         return sensorValues
 
     def measures(self, belief_current_state, A, B, last_B):
         d = me.calc_meas_morph(self.controller.p_oa, self.controller.p_o)
 
         d = np.append(d, self.controller.goal[1])
-        d = np.append(d, entropy(belief_current_state))
+        d = np.append(d, entropy(belief_current_state, base=2))
         e, f, e1,f1,e2,f2,e3 = me.calc_meas_A(A, belief_current_state, self.controller.p_oa)
         g, h,  intinf ,g1, h1, h2= me.calc_meas_B(B, last_B, self.controller.p_a, self.controller.p_s_cond_a)
         j = me.multiinformation(B,A,self.controller.p_s_cond_a, self.controller.p_a)
@@ -321,8 +343,31 @@ def plot_arena(iteration, sample_maximum):
 
 
 
-def plot(self, iteration, sample_maximum):
+def plot_history(self, iteration, log_evidence, B):
+        _recent_le.append(log_evidence)
+        if iteration % SIDE_EVERY != 0:
+            return
+        # int_inf is the third value returned by calc_meas_B. Only the current B matters here,
+        # so it is also passed as the "old" B (which only enters the KL term we do not use).
+        int_inf = me.calc_meas_B(B, B, self.controller.p_a, self.controller.p_s_cond_a)[2]
+        # self.controller.goal[0] is the sampled probability of reaching the goal
+        hist_t.append(iteration)
+        hist_le_avg.append(np.mean(_recent_le))
+        hist_goal.append(1-self.controller.goal[0])
+        hist_ii.append(int_inf)
+        line_le.set_data(hist_t, hist_le_avg)
+        line_goal.set_data(hist_t, hist_goal)
+        line_ii.set_data(hist_t, hist_ii)
+        # the three side axes share their x-axis, so autoscaling ax_le updates all of them
+        ax_le.relim()
+        ax_le.autoscale_view()
+        ax_ii.relim()
+        ax_ii.autoscale_view()
+
+
+def plot(self, iteration, sample_maximum, log_evidence, B):
         plot_arena(iteration, sample_maximum)
+        plot_history(self, iteration, log_evidence, B)
         fig.canvas.draw()
         fig.canvas.flush_events()
         fig.show()

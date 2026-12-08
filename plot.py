@@ -17,9 +17,9 @@ fontsize2 = 15
 logscale = False
 cmap = 'nipy_spectral'
 # sort via the Free energy
-test_sort_2 = np.mean(results_2[:, :, 0], axis=1)
-test_sort_3 = np.mean(results_3[:, :, 0], axis=1)
-test_sort_4 = np.mean(results_4[:, :, 0], axis=1)
+test_sort_2 = np.mean(results_2[:, :, 1], axis=1)
+test_sort_3 = np.mean(results_3[:, :, 1], axis=1)
+test_sort_4 = np.mean(results_4[:, :, 1], axis=1)
 test_sort_2 = np.argsort(test_sort_2)
 test_sort_3 = np.argsort(test_sort_3)
 test_sort_4 = np.argsort(test_sort_4)
