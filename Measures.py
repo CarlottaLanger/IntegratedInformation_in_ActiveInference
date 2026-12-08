@@ -156,7 +156,7 @@ def iitmeasures(B,current_belief, p_s_cond_a, p_a):
                 p_snext_cond_s[j][i] = p_snext_cond_s[j][i] / p_s[(i) % pow(2, num_s)]
         else:
             for j in range(num_s):
-                p_snext_cond_s[j][i] = 1 / (pow(2, num_s))
+                p_snext_cond_s[j][i] = 0.5  # state never visited: p(s_t+1^j = 1 | s_t) uniform for a binary node
     state = np.argmax(current_belief)
     state = tuple(int((state >> (num_s - 1 - n)) & 1) for n in range(num_s))
     # translate p(st+1 |s_t) to the TPM form for IIT

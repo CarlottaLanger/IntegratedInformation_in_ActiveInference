@@ -218,12 +218,16 @@ class Controller:
 
         # update p(a_t)
         index_a = int(af.getIndex(actions, [], []))
-        self.p_s_cond_a[index_a] = belief_internal_state
+        # update p(s_t | a_t): running average of the beliefs held when action a_t was taken
+        # (n_a[a] = number of times a was taken + 1, the uniform initialisation counts as one sample)
+        self.p_s_cond_a[index_a] = (self.n_a[index_a] * self.p_s_cond_a[index_a] + belief_internal_state) / (self.n_a[index_a] + 1)
+        # update p(a_t): running frequency over all steps (self.n was already incremented above,
+        # the initial uniform p_a counts as one sample)
         for i in range(4):
             if i == index_a:
-                self.p_a[i] = (self.n_a[index_a]/(self.n_a[index_a]+1))*self.p_a[i] + 1/(self.n_a[index_a]+1)
+                self.p_a[i] = (self.n / (self.n + 1)) * self.p_a[i] + 1 / (self.n + 1)
             else:
-                self.p_a[i] = (self.n_a[index_a] / (self.n_a[index_a] + 1)) * self.p_a[i]
+                self.p_a[i] = (self.n / (self.n + 1)) * self.p_a[i]
 
         self.n_a[index_a] = self.n_a[index_a] +1
         return  0 #outputValues
