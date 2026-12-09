@@ -1,5 +1,5 @@
 import numpy as np
-from scipy.special import softmax
+from scipy.special import softmax, log_softmax, entr
 import itertools
 import math
 
@@ -11,7 +11,10 @@ class Agent:
     def __init__(self, C, A=None, B=None, num_obs_per_dim=None, num_states_per_dim=None, num_actions=None,
                  plan_num_steps_ahead=1, info_gain=True, sample=True):
 
-        self.C = softmax(C)
+        # log-preferences over the observations: log softmax(C) = C minus a constant, computed exactly.
+        # (log(softmax(C) + epsilon) floored every probability below epsilon at log(epsilon), which made
+        # all outcomes with wall contact equally preferred.)
+        self.log_C = log_softmax(C)
         global n_s
         n_s = np.ones(pow(2,len(num_states_per_dim)))
 
@@ -59,8 +62,6 @@ class Agent:
 
         self.info_gain_val = 0.0
         self.utility = 0.0
-
-        self.epsilon = 0.0000001  # avoid division by zero, logs of zero
 
 
     def update_B(self):
@@ -114,8 +115,7 @@ class Agent:
         for idx, policy in enumerate(self.policy_space):
             belief_next_states = self.get_belief_next_states(policy)
             efes[idx] = self.compute_expected_free_energy(belief_next_states,
-                                                          self.get_belief_next_observations(belief_next_states),
-                                                          self.get_belief_next_states_given_observation(belief_next_states))
+                                                          self.get_belief_next_observations(belief_next_states))
 
         q_pi = softmax(efes)
     #    print("policy", q_pi, q_pi.shape)
@@ -162,7 +162,8 @@ class Agent:
 
         posterior = prior * self.A[observation, :]
 
-        posterior /= np.sum(posterior) + self.epsilon
+        # A and B are strictly positive, so the evidence np.sum(posterior) is > 0 and no epsilon is needed
+        posterior /= np.sum(posterior)
 
         self.belief_current_state = posterior
 
@@ -189,25 +190,12 @@ class Agent:
         next_observation = next_observation[0][obs]
         return - math.log2(next_observation)
 
-    def get_belief_next_states_given_observation(self, belief_next_states):
-        """list of matrices p(s_\tau|o_\tau). dims: [time][state][observation] """
-
-        belief_next_states_given_observation = []
-
-        for belief_next_state in belief_next_states:
-            belief_unnormalized = ((self.A + self.epsilon) * belief_next_state).T
-            belief = belief_unnormalized / belief_unnormalized.sum(axis=0)
-            belief_next_states_given_observation.append(belief)
-
-        return belief_next_states_given_observation
-
-
-    def compute_expected_free_energy(self, belief_next_states, belief_next_observations, belief_next_states_given_observation):
+    def compute_expected_free_energy(self, belief_next_states, belief_next_observations):
 
         utility = self.compute_utility(belief_next_observations)
         self.utility = utility
         if self.info_gain:
-            info_gain = self.compute_info_gain(belief_next_states, belief_next_observations, belief_next_states_given_observation)
+            info_gain = self.compute_info_gain(belief_next_states, belief_next_observations)
             self.info_gain_val = info_gain
             efe = utility + info_gain
 
@@ -219,22 +207,20 @@ class Agent:
     def compute_utility(self, belief_next_observations):
         utility = 0
         for belief_next_observation in belief_next_observations:
-            utility += np.dot(belief_next_observation, np.log(self.C + self.epsilon))
+            utility += np.dot(belief_next_observation, self.log_C)
         return utility
 
-    def compute_info_gain(self, belief_next_states, belief_next_observations, belief_next_states_given_observation):
+    def compute_info_gain(self, belief_next_states, belief_next_observations):
+        """Expected information gain about the hidden states, summed over the planning horizon.
+
+        Same quantity as before, E_q(o)[KL(q(s|o) || q(s))], written as the mutual information
+        I(S;O) = H[q(o)] - E_q(s)[H[p(o|s)]]. entr() uses 0 log 0 = 0, so no epsilon is needed.
+        """
+        ambiguity = entr(self.A).sum(axis=0)  # entropy of p(o|s) for each hidden state
 
         info_gain = 0
-
-        for belief_next_state, belief_next_observations, belief_next_state_given_observation in zip(belief_next_states, belief_next_observations, belief_next_states_given_observation):
-
-            KL_div = belief_next_state_given_observation * np.log((belief_next_state_given_observation + self.epsilon)/ (np.array([belief_next_state]).T + self.epsilon))
-            KL_div = KL_div.sum(axis=0)
-
-            expectation = np.dot(belief_next_observations, KL_div)
-
-            info_gain += expectation
-          #  print("info_gain", info_gain)
+        for belief_next_state, belief_next_observation in zip(belief_next_states, belief_next_observations):
+            info_gain += entr(belief_next_observation).sum() - np.dot(belief_next_state, ambiguity)
         return info_gain
 
     def get_multi_idx_list(self, num_elements_per_dim):
